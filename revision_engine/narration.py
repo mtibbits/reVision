@@ -22,7 +22,7 @@ from typing import Any, Protocol
 import yaml
 
 from revision_engine.config import DEFAULT_VOICE, _load_yaml
-from revision_engine.errors import BuildError
+from revision_engine.errors import BuildError, read_utf8
 from revision_engine.lesson import load_lesson
 
 DEFAULT_PAUSE = 0.4
@@ -47,7 +47,7 @@ class Narration:
 
 def load_narration(path: Path, where: str) -> Narration:
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = yaml.safe_load(read_utf8(path, where)) or {}
     except yaml.YAMLError as e:
         raise BuildError(f"{where}: invalid YAML: {e}") from e
     if not isinstance(data, dict):
@@ -189,7 +189,7 @@ def narrate(lesson_dir: Path, synth: Synthesizer, voice: str, media_name: str = 
 
 def load_cues(path: Path, where: str) -> dict:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_utf8(path, where))
     except json.JSONDecodeError as e:
         raise BuildError(f"{where}: invalid JSON: {e}") from e
     if not isinstance(data, dict):

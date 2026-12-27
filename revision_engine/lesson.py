@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-from revision_engine.errors import BuildError
+from revision_engine.errors import BuildError, read_utf8
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,7 @@ def _opt_str(m: dict, key: str, where: str) -> str | None:
 
 
 def load_lesson(path: Path, where: str) -> LessonDoc:
-    text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    text = read_utf8(path, where).replace("\r\n", "\n")
     if not text.startswith("---\n"):
         raise BuildError(f"{where}: front matter must start with '---' on line 1")
     end = text.find("\n---\n", 4)
