@@ -79,6 +79,13 @@ def _narrate_cli(lesson: Path, voices: Path, *extra: str) -> subprocess.Complete
     )
 
 
+def _assert_utf8_error(result: subprocess.CompletedProcess, where: str) -> None:
+    assert result.returncode == 1
+    assert result.stderr.startswith(f"error: {where}: not valid UTF-8 ("), result.stderr
+    assert "Traceback" not in result.stderr
+    assert result.stderr.count("\n") == 1
+
+
 def test_narrate_without_model_reports_missing_voice_file(src, tmp_path, monkeypatch, capsys):
     _set_project_voice(src, PROJECT_VOICE)
     assert PROJECT_VOICE != DEFAULT_VOICE
@@ -136,6 +143,42 @@ def test_narrate_silent_ignores_voice_rule(src):
 
 LESSONS = "docs/revision/chapters/01-intro/lessons"
 OK = f"ok: all checks passed at commit {FIXED[:7]}\n"
+
+
+@pytest.mark.parametrize("command", ["build", "check", "narrate"])
+def test_cli_reports_non_utf8_project_config(src, tmp_path, command):
+    path = src / "revision.yaml"
+    path.write_bytes(path.read_bytes() + b"\n# \xe9\n")
+    if command == "narrate":
+        result = _narrate_cli(src / LESSONS / "01-hello", tmp_path / "none")
+    else:
+        result = subprocess.run(
+            [sys.executable, "-m", "revision_engine.cli", command, "--root", str(src), "--commit", FIXED],
+            capture_output=True,
+            text=True,
+            cwd=REPO,
+        )
+    _assert_utf8_error(result, str(path))
+
+
+@pytest.mark.parametrize(
+    "filename", ["curriculum.yaml", "lesson.md", "anchors.yaml", "narration.yaml", "cues.json"]
+)
+def test_check_reports_non_utf8_authored_file(src, filename):
+    if filename == "curriculum.yaml":
+        path = src / "docs/revision" / filename
+        where = str(path)
+    else:
+        where = f"{LESSONS}/01-hello/{filename}"
+        path = src / where
+    path.write_bytes(path.read_bytes() + b"\n\xff")
+    result = subprocess.run(
+        [sys.executable, "-m", "revision_engine.cli", "check", "--root", str(src), "--commit", FIXED],
+        capture_output=True,
+        text=True,
+        cwd=REPO,
+    )
+    _assert_utf8_error(result, where)
 
 
 def _append(src: Path, lesson: str, text: str, marker: str) -> tuple[str, int]:

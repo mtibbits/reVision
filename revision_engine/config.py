@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from revision_engine.errors import BuildError
+from revision_engine.errors import BuildError, read_utf8
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 HOSTS = ("github", "gitlab")
@@ -62,7 +62,7 @@ def _load_yaml(path: Path) -> Any:
     if not path.is_file():
         raise BuildError(f"{path.name} not found at {path}")
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = yaml.safe_load(read_utf8(path, path))
     except yaml.YAMLError as e:
         raise BuildError(f"{path}: invalid YAML: {e}") from e
     return {} if data is None else data

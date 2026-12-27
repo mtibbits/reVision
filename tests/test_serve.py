@@ -1,4 +1,5 @@
 import http.server
+import os
 import shutil
 import threading
 import time
@@ -87,3 +88,28 @@ def test_serve_once_builds(minimal_example, tmp_path, monkeypatch):
     monkeypatch.setattr("revision_engine.serve.build", fake_build)
     serve(src, port=0, commit=FIXED, once=True)
     assert "out" in built
+
+
+def test_serve_rebuild_recovers_from_non_utf8_file(minimal_example, tmp_path, monkeypatch, capsys):
+    src = tmp_path / "m"
+    shutil.copytree(minimal_example, src)
+    rel = "docs/revision/chapters/01-intro/lessons/01-hello/anchors.yaml"
+    path = src / rel
+    valid = path.read_bytes()
+    edits = iter((valid + b"\n# \xe9\n", valid))
+
+    def edit_on_tick(delay):
+        data = next(edits, None)
+        if data is None:
+            raise KeyboardInterrupt
+        previous = path.stat()
+        path.write_bytes(data)
+        os.utime(path, ns=(previous.st_atime_ns, previous.st_mtime_ns + 1_000_000_000))
+
+    monkeypatch.setattr("revision_engine.serve.time.sleep", edit_on_tick)
+    serve(src, port=0, commit=FIXED)
+    out, err = capsys.readouterr()
+    assert out.count("built 2 pages") == 2
+    assert "serving http://127.0.0.1:" in out
+    assert err.startswith(f"error: {rel}: not valid UTF-8 (")
+    assert err.count("\n") == 1

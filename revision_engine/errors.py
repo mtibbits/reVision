@@ -1,11 +1,20 @@
 """Error and warning types shared by every build stage."""
 
+from pathlib import Path
+
 
 class BuildError(Exception):
     """A content or configuration problem that must stop the build.
 
     The message always names the file and, where possible, the key path or line.
     """
+
+
+def read_utf8(path: Path, where: str | Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as e:
+        raise BuildError(f"{where}: not valid UTF-8 ({e})") from e
 
 
 class Report:

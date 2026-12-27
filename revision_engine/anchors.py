@@ -10,7 +10,7 @@ from typing import Any
 import yaml
 
 from revision_engine.config import SLUG_RE
-from revision_engine.errors import BuildError
+from revision_engine.errors import BuildError, read_utf8
 from revision_engine.sources import SourceFile
 
 
@@ -58,7 +58,7 @@ def load_anchors(path: Path, default_file: str, where: str) -> dict[str, AnchorS
     if not path.is_file():
         return {}
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = yaml.safe_load(read_utf8(path, where)) or {}
     except yaml.YAMLError as e:
         raise BuildError(f"{where}: invalid YAML: {e}") from e
     if not isinstance(data, dict):
